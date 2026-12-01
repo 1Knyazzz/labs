@@ -1,0 +1,45 @@
+digraph {
+  graph [label="EduCloud · схема развёртывания", labelloc=t, rankdir=LR, fontname="Arial", pad=.3]
+  node [fontname="Arial", shape=box, style=filled, fillcolor="#eff5ff"]
+  edge [fontname="Arial", color="#3e5b80"]
+  subgraph cluster_clients {
+    label="Клиентские устройства"; style=filled; color="#f0f2f5"
+    web [label="Браузер"]
+    mobile [label="Мобильное приложение"]
+  }
+  subgraph cluster_aws {
+    label="AWS · Kubernetes"; style=filled; color="#e1edfc"
+    lb [label="Load Balancer / API Gateway"]
+    subgraph cluster_az1 {
+      label="Зона доступности 1"
+      auth1 [label="Pod Auth Service · реплика 1"]
+      course1 [label="Pod Course Service · реплика 1"]
+    }
+    subgraph cluster_az2 {
+      label="Зона доступности 2"
+      auth2 [label="Pod Auth Service · реплика 2"]
+      course2 [label="Pod Course Service · реплика 2"]
+    }
+    pg [label="PostgreSQL · StatefulSet", shape=cylinder]
+    redis [label="Redis · StatefulSet", shape=cylinder]
+    pay [label="Pod Payment Service"]
+    notice [label="Pod Notification Service"]
+  }
+  subgraph cluster_local {
+    label="Локальный дата-центр"; style=filled; color="#ffefdb"
+    fw [label="Firewall"]
+    archive [label="SFTP · архив лекций"]
+    fw -> archive [label="TCP 22"]
+  }
+  stripe [label="Stripe API", fillcolor="#e7f6ec"]
+  mail [label="SendGrid API", fillcolor="#e7f6ec"]
+  {web mobile} -> lb [label="HTTPS 443"]
+  lb -> {auth1 course1 auth2 course2 pay} [label="HTTP 8080"]
+  {course1 course2 auth1 auth2} -> pg [label="TCP 5432"]
+  {auth1 auth2} -> redis [label="TCP 6379"]
+  lb -> fw [label="SFTP 22 через VPN"]
+  pay -> notice [label="HTTP 8080"]
+  pay -> stripe [label="HTTPS"]
+  notice -> mail [label="HTTPS"]
+  legend [label="Серый · клиенты | Синий · AWS | Оранжевый · локальный ДЦ | Зелёный · внешние сервисы", shape=note, fillcolor="white"]
+}

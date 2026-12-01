@@ -1,0 +1,7 @@
+Default ServiceAccount can create Pods: no
+Default ServiceAccount can get Secrets: no
+automountServiceAccountToken=false
+runAsNonRoot=true
+seccomp=RuntimeDefault
+allowPrivilegeEscalation=false
+capabilities.drop=["ALL"]

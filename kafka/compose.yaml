@@ -1,0 +1,52 @@
+services:
+  broker:
+    image: apache/kafka:4.0.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@broker:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+  topics:
+    image: apache/kafka:4.0.0
+    depends_on:
+      broker:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        for topic in orders notifications errors; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server broker:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+  ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    environment:
+      KAFKA_CLUSTERS_0_NAME: training
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: broker:9092
+      JAVA_OPTS: "-Xms64m -Xmx192m"
+    ports:
+      - "127.0.0.1:8082:8080"
+  producer:
+    build: .
+    command: ["uvicorn", "producer:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8002:8000"
+    depends_on:
+      topics:
+        condition: service_completed_successfully
+  consumer:
+    build: .
+    command: ["uvicorn", "consumer:app", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      topics:
+        condition: service_completed_successfully

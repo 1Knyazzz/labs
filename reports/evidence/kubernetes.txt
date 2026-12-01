@@ -1,0 +1,17 @@
+deployment.apps/user-service created
+service/user-service created
+Waiting for deployment "user-service" rollout to finish: 0 of 1 updated replicas are available...
+deployment "user-service" successfully rolled out
+NAME                        STATUS   ROLES                  AGE   VERSION
+node/k3d-zpo-lab-server-0   Ready    control-plane,master   72s   v1.31.5+k3s1
+
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/user-service   1/1     1            1           12s
+
+NAME                                READY   STATUS    RESTARTS   AGE
+pod/user-service-84c945d94f-d8gm8   1/1     Running   0          12s
+
+NAME                   TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)    AGE
+service/kubernetes     ClusterIP   10.43.0.1    <none>        443/TCP    73s
+service/user-service   ClusterIP   10.43.44.0   <none>        8000/TCP   12s
+{"status":"healthy"}

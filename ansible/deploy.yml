@@ -1,0 +1,20 @@
+---
+- name: Start the User Service on the local VM
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Apply the Compose configuration
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ playbook_dir }}/.."
+      register: compose
+      changed_when: "'Started' in compose.stderr or 'Created' in compose.stderr"
+    - name: Verify the HTTP health endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8000/health
+        return_content: true
+      register: health
+      until: health.status == 200 and health.json.status == 'healthy'
+      retries: 12
+      delay: 2

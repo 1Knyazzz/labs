@@ -1,0 +1,24 @@
+repos:
+  - repo: local
+    hooks:
+      - id: black
+        name: black
+        entry: black --check
+        language: system
+        types: [python]
+      - id: isort
+        name: isort
+        entry: isort --check-only
+        language: system
+        types: [python]
+      - id: flake8
+        name: flake8
+        entry: flake8
+        language: system
+        types: [python]
+      - id: check-json
+        name: check-json
+        entry: python -m qa.check_json
+        language: system
+        types: [json]
+        require_serial: true

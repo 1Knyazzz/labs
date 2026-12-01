@@ -1,0 +1,15 @@
+rules:
+  - id: python-dynamic-code-execution
+    languages: [python]
+    message: Avoid executing dynamic Python code in an HTTP service.
+    severity: ERROR
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+  - id: requests-disable-tls-verification
+    languages: [python]
+    message: Keep HTTPX TLS certificate verification enabled.
+    severity: ERROR
+    pattern-either:
+      - pattern: httpx.AsyncClient(..., verify=False, ...)
+      - pattern: httpx.Client(..., verify=False, ...)

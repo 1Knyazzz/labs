@@ -1,0 +1,11 @@
+$ kafka-topics.sh --list
+errors
+notifications
+orders
+{"topic":"orders","partition":0,"offset":0}
+{"topic":"notifications","partition":0,"offset":0}
+{"topic":"errors","partition":0,"offset":0}
+consumer-1  | INFO:     processed topic=orders partition=0 offset=0
+consumer-1  | INFO:     processed topic=notifications partition=0 offset=0
+consumer-1  | INFO:     processed topic=errors partition=0 offset=0
+Kafka UI HTTP 200

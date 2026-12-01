@@ -1,0 +1,14 @@
+services:
+  user-service:
+    build: .
+    image: user-service:lab
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      NOTIFICATION_URL: http://notification-service:8000/notify/
+    ports:
+      - "127.0.0.1:8000:8000"
+  notification-service:
+    image: user-service:lab
+    command: ["uvicorn", "app.notification:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,4 @@
+Первый запуск Ansible
+localhost  ok=2  changed=1  unreachable=0  failed=0
+Повторный запуск Ansible
+localhost  ok=2  changed=0  unreachable=0  failed=0

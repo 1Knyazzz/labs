@@ -1,0 +1,7 @@
+pytest>=8,<10
+pytest-cov>=5,<8
+black>=25,<27
+isort>=6,<9
+flake8>=7,<8
+pre-commit>=4,<5
+bandit>=1.8,<2

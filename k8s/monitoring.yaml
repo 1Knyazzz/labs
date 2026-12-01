@@ -1,0 +1,145 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab-prometheus
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 10s
+      evaluation_interval: 10s
+    rule_files: ["/config/alerts.yml"]
+    scrape_configs:
+      - job_name: user-service
+        static_configs:
+          - targets: ["user-service:8000"]
+  alerts.yml: |
+    groups:
+      - name: user-service
+        rules:
+          - alert: UserServiceUnavailable
+            expr: up{job="user-service"} == 0
+            for: 30s
+            labels:
+              severity: warning
+            annotations:
+              summary: "User Service cannot be scraped"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-prometheus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lab-prometheus
+  template:
+    metadata:
+      labels:
+        app: lab-prometheus
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          args: ["--config.file=/config/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=1h"]
+          ports:
+            - containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 9090
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: lab-prometheus
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-prometheus
+spec:
+  selector:
+    app: lab-prometheus
+  ports:
+    - port: 9090
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab-grafana
+data:
+  prometheus.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: lab-prometheus
+        type: prometheus
+        access: proxy
+        url: http://lab-prometheus:9090
+        isDefault: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: lab-grafana
+  template:
+    metadata:
+      labels:
+        app: lab-grafana
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: grafana
+          image: grafana/grafana:12.3.5
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            periodSeconds: 5
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lab-grafana-admin
+                  key: password
+          resources:
+            requests:
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: lab-grafana
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-grafana
+spec:
+  selector:
+    app: lab-grafana
+  ports:
+    - port: 3000

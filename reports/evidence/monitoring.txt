@@ -1,0 +1,6 @@
+deployment "lab-prometheus" successfully rolled out
+deployment "lab-grafana" successfully rolled out
+Prometheus target user-service: up
+Grafana HTTP 200
+INFO:     method=GET route=/health status=200 duration_ms=13.4
+INFO:     method=GET route=/health status=200 duration_ms=16.4
