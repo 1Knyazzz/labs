@@ -1,0 +1,16 @@
+Test start (UTC): 2026-12-01T17:14:56+00:00
+Request 1: HTTP 503
+Request 2: HTTP 503
+Request 3: HTTP 503
+Request 4: HTTP 503
+Request 5: HTTP 503
+Request 6: HTTP 503
+Loki alert LabIncidentErrors: firing
+Loki query returned 6 ERROR entries
+2026-12-01T17:14:56.392+00:00 ERROR route=/simulate status=503 cause=synthetic_dependency_unavailable
+2026-12-01T17:14:56.418+00:00 ERROR route=/simulate status=503 cause=synthetic_dependency_unavailable
+Prometheus HTTP 503 counter delta: 6
+Prometheus dashboard increase(): positive
+Grafana Loki datasource: OK
+Grafana dashboard: Incident Investigation Dashboard
+Grafana panels: 3

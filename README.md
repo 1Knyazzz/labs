@@ -41,6 +41,27 @@ bandit -r app qa -ll -ii
 
 В локальном кластере с k3d импортируй `user-service:lab`, примени `k8s/user-service.yaml` и проверь состояние Deployment. Манифест мониторинга `k8s/monitoring.yaml` использует Secret `lab-grafana-admin` с ключом `password`. Для доступа к внутреннему сервису можно использовать `kubectl port-forward svc/user-service 8000:8000`.
 
+### Централизованные логи и учебный инцидент
+
+В том же namespace, где работают User Service и Grafana, примени манифесты и загрузи дашборд.
+
+```bash
+kubectl apply -f k8s/logging.yaml -f k8s/incident.yaml
+kubectl create configmap lab-incident-dashboard \
+  --from-file=incident.json=k8s/incident-dashboard.json \
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f k8s/monitoring.yaml
+kubectl rollout restart deploy/lab-prometheus deploy/lab-grafana
+kubectl rollout status deploy/lab-loki
+kubectl rollout status deploy/lab-alloy
+kubectl rollout status deploy/lab-incident
+kubectl rollout status deploy/lab-prometheus
+kubectl rollout status deploy/lab-grafana
+kubectl exec -i deploy/user-service -- python -u - < scripts/verify-incident.py
+```
+
+Дашборд `Incident Investigation Dashboard` доступен в Grafana. Для просмотра открой SSH-туннель к ВМ и проброс порта через kubectl. Тестовый сервис остаётся внутри Kubernetes и возвращает 503 только для маршрута `/simulate`.
+
 ## Kafka
 
 ```bash

@@ -12,6 +12,9 @@ data:
       - job_name: user-service
         static_configs:
           - targets: ["user-service:8000"]
+      - job_name: lab-incident
+        static_configs:
+          - targets: ["lab-incident:8080"]
   alerts.yml: |
     groups:
       - name: user-service
@@ -88,6 +91,18 @@ data:
         access: proxy
         url: http://lab-prometheus:9090
         isDefault: true
+      - name: Loki
+        uid: lab-loki
+        type: loki
+        access: proxy
+        url: http://lab-loki:3100
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: incident
+        type: file
+        options:
+          path: /var/lib/grafana/lab-dashboards
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -127,12 +142,24 @@ spec:
               memory: 256Mi
           volumeMounts:
             - name: config
-              mountPath: /etc/grafana/provisioning/datasources
+              mountPath: /etc/grafana/provisioning/datasources/prometheus.yaml
+              subPath: prometheus.yaml
+              readOnly: true
+            - name: config
+              mountPath: /etc/grafana/provisioning/dashboards/lab.yaml
+              subPath: dashboards.yaml
+              readOnly: true
+            - name: dashboards
+              mountPath: /var/lib/grafana/lab-dashboards
               readOnly: true
       volumes:
         - name: config
           configMap:
             name: lab-grafana
+        - name: dashboards
+          configMap:
+            name: lab-incident-dashboard
+            optional: true
 ---
 apiVersion: v1
 kind: Service

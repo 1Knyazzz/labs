@@ -1,0 +1,241 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab-loki
+data:
+  loki.yaml: |
+    auth_enabled: false
+    server:
+      http_listen_port: 3100
+    common:
+      instance_addr: 127.0.0.1
+      path_prefix: /loki
+      storage:
+        filesystem:
+          chunks_directory: /loki/chunks
+          rules_directory: /loki/rules-storage
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+    schema_config:
+      configs:
+        - from: 2024-01-01
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+    ruler:
+      storage:
+        type: local
+        local:
+          directory: /rules
+      rule_path: /loki/rule-tmp
+      evaluation_interval: 10s
+      enable_api: true
+      ring:
+        kvstore:
+          store: inmemory
+    analytics:
+      reporting_enabled: false
+  incident.yaml: |
+    groups:
+      - name: lab-incident
+        interval: 10s
+        rules:
+          - alert: LabIncidentErrors
+            expr: sum(count_over_time({app="lab-incident"} |= "ERROR" [1m])) > 5
+            labels:
+              severity: warning
+            annotations:
+              summary: "More than five incident errors within one minute"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-loki
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: lab-loki
+  template:
+    metadata:
+      labels:
+        app: lab-loki
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.0
+          args: ["-config.file=/config/loki.yaml"]
+          ports:
+            - containerPort: 3100
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3100
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: 96Mi
+            limits:
+              memory: 320Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: rules
+              mountPath: /rules
+            - name: data
+              mountPath: /loki
+      volumes:
+        - name: config
+          configMap:
+            name: lab-loki
+            items:
+              - key: loki.yaml
+                path: loki.yaml
+        - name: rules
+          configMap:
+            name: lab-loki
+            items:
+              - key: incident.yaml
+                path: fake/incident.yaml
+        - name: data
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-loki
+spec:
+  selector:
+    app: lab-loki
+  ports:
+    - port: 3100
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lab-alloy
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: lab-alloy
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: lab-alloy
+subjects:
+  - kind: ServiceAccount
+    name: lab-alloy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: lab-alloy
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab-alloy
+data:
+  config.alloy: |
+    logging {
+      level = "info"
+    }
+
+    discovery.kubernetes "pods" {
+      role = "pod"
+      namespaces {
+        names = [sys.env("POD_NAMESPACE")]
+      }
+      selectors {
+        role  = "pod"
+        label = "app in (user-service,lab-incident)"
+      }
+    }
+
+    discovery.relabel "logs" {
+      targets = discovery.kubernetes.pods.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_label_app"]
+        target_label  = "app"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+    }
+
+    loki.source.kubernetes "logs" {
+      targets    = discovery.relabel.logs.output
+      forward_to = [loki.write.local.receiver]
+    }
+
+    loki.write "local" {
+      endpoint {
+        url = "http://lab-loki:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-alloy
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: lab-alloy
+  template:
+    metadata:
+      labels:
+        app: lab-alloy
+    spec:
+      serviceAccountName: lab-alloy
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.11.3
+          args: ["run", "--storage.path=/data", "/config/config.alloy"]
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          resources:
+            requests:
+              memory: 48Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: lab-alloy
+        - name: data
+          emptyDir: {}

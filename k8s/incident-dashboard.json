@@ -1,0 +1,79 @@
+{
+  "title": "Incident Investigation Dashboard",
+  "uid": "lab-incident",
+  "schemaVersion": 40,
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Все запросы",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job) (rate(user_service_requests_total[2m]) or rate(lab_incident_requests_total[2m]))",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Ошибки HTTP 5xx",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lab-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job) (increase(user_service_requests_total{status=~\"5..\"}[2m]) or increase(lab_incident_requests_total{status=~\"5..\"}[2m]))",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Логи ошибок",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "lab-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{app=~\"user-service|lab-incident\"} |~ \"ERROR|status=5[0-9][0-9]\"",
+          "queryType": "range"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  }
+}
