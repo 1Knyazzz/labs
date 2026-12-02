@@ -1,6 +1,26 @@
+2026-12-02 10:20:29 +0300
+
+$ pre-commit run --all-files
+fix end of files.........................................................Passed
+trim trailing whitespace.................................................Passed
+check for added large files..............................................Passed
 black....................................................................Passed
 isort....................................................................Passed
 flake8...................................................................Passed
 check-json...............................................................Passed
-TOTAL                    219     37    83%
-12 passed, 1 warning in 14.17s
+
+$ python -m pytest --cov=app --cov=qa
+qa/main.py                31      0   100%
+TOTAL                    234     37    84%
+======================== 17 passed, 1 warning in 1.29s =========================
+
+Git hook demonstration
+flake8 on the unformatted file: rejected
+demo.py:1:12: E201 whitespace after '('
+Git commit with invalid changes: rejected
+fix end of files.........................................................Failed
+trim trailing whitespace.................................................Failed
+check for added large files..............................................Failed
+oversized.bin (501 KB) exceeds 500 KB.
+black....................................................................Failed
+Git commit after formatting and unstaging the oversized file: accepted
